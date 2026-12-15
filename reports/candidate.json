@@ -1,0 +1,9 @@
+{
+  "passed_offline": true,
+  "offline_f1": 0.5588235294117647,
+  "production_offline_f1": 0.6233766233766234,
+  "model": "RandomForestClassifier",
+  "uri": "runs:/9de8163824224a02a770506d21f77bed/model",
+  "run_id": "9de8163824224a02a770506d21f77bed",
+  "production_version": "1"
+}

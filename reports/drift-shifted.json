@@ -1,0 +1,19 @@
+{
+  "batch": "drifted",
+  "column": "pclass",
+  "psi": 0.6223486781380407,
+  "threshold": 0.2,
+  "already_registered": false,
+  "retrain": true,
+  "data_sha256": "9ed1a4d97248a5780904905edc2a73a27591c20cbf3835ac47262d2090c20732",
+  "reference_counts": {
+    "1": 86,
+    "2": 74,
+    "3": 196
+  },
+  "current_counts": {
+    "1": 10,
+    "2": 8,
+    "3": 147
+  }
+}

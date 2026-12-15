@@ -1,0 +1,68 @@
+x-pipeline: &pipeline
+  image: titanic-retraining:local
+  build: .
+  volumes:
+    - pipeline-data:/workspace/runtime
+  environment: &pipeline-env
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    PIPELINE_RUNTIME: /workspace/runtime
+    DRIFT_THRESHOLD: ${DRIFT_THRESHOLD:-0.20}
+    MIN_OFFLINE_F1: ${MIN_OFFLINE_F1:-0.45}
+    MAX_OFFLINE_F1_LOSS: ${MAX_OFFLINE_F1_LOSS:-0.10}
+    MIN_AB_PER_ARM: ${MIN_AB_PER_ARM:-25}
+    AB_ALPHA: ${AB_ALPHA:-0.05}
+    TRAFFIC_B_PERCENT: ${TRAFFIC_B_PERCENT:-50}
+    CURRENT_DATA: ${CURRENT_DATA:-}
+
+services:
+  mlflow:
+    <<: *pipeline
+    command:
+      - bash
+      - -ec
+      - >-
+        exec /home/airflow/mlenv/bin/mlflow server
+        --backend-store-uri sqlite:////workspace/runtime/mlflow.db
+        --serve-artifacts --artifacts-destination /workspace/runtime/mlflow-artifacts
+        --host 0.0.0.0 --port 5000 --workers 1
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  airflow:
+    <<: *pipeline
+    command: standalone
+    environment:
+      <<: *pipeline-env
+      AIRFLOW__CORE__DAGS_FOLDER: /workspace/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+    volumes:
+      - pipeline-data:/workspace/runtime
+      - airflow-home:/opt/airflow
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+  app:
+    <<: *pipeline
+    command:
+      - bash
+      - -ec
+      - exec /home/airflow/mlenv/bin/flask --app app:create_app run --host 0.0.0.0 --port 5001
+    ports:
+      - "127.0.0.1:5001:5001"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+volumes:
+  pipeline-data:
+  airflow-home:

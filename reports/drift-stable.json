@@ -1,0 +1,19 @@
+{
+  "batch": "stable",
+  "column": "pclass",
+  "psi": 3.018683484537711e-05,
+  "threshold": 0.2,
+  "already_registered": false,
+  "retrain": false,
+  "data_sha256": "d5367862679d3392ecee5a545f99d54b07c2d604eb0146d8b4bd4c56f0715dec",
+  "reference_counts": {
+    "1": 86,
+    "2": 74,
+    "3": 196
+  },
+  "current_counts": {
+    "1": 65,
+    "2": 55,
+    "3": 147
+  }
+}

@@ -1,0 +1,5 @@
+,Model,Accuracy,AUC,Recall,Prec.,F1,Kappa,MCC,TT (Sec)
+rf,Random Forest Classifier,0.7273,0.612,0.3175,0.4593,0.3604,0.2059,0.2138,0.1233
+gbc,Gradient Boosting Classifier,0.6848,0.5908,0.3429,0.4078,0.3603,0.1594,0.1643,0.0967
+lr,Logistic Regression,0.7333,0.6039,0.2286,0.537,0.306,0.1751,0.2053,0.0467
+et,Extra Trees Classifier,0.6848,0.5978,0.2952,0.337,0.3045,0.1162,0.1143,0.1

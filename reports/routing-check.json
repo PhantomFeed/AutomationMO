@@ -1,0 +1,22 @@
+{
+  "AllB": {
+    "arm": "B",
+    "experiment": "1:2",
+    "prediction": 0,
+    "probability": 0.0,
+    "request_id": "routing:all-b",
+    "version": "2"
+  },
+  "AllA": {
+    "arm": "A",
+    "experiment": "1:2",
+    "prediction": 0,
+    "probability": 0.3529664352954541,
+    "request_id": "routing:all-a",
+    "version": "1"
+  },
+  "Split70_30": {
+    "percent_a": 70.0,
+    "percent_b": 30.0
+  }
+}

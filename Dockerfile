@@ -1,0 +1,11 @@
+FROM apache/airflow:2.10.5-python3.11
+
+USER root
+RUN install -d -o airflow -g 0 /workspace/runtime
+USER airflow
+WORKDIR /workspace
+COPY --chown=airflow:0 requirements.txt .
+RUN python -m venv /home/airflow/mlenv \
+    && /home/airflow/mlenv/bin/pip install --no-cache-dir -r requirements.txt
+COPY --chown=airflow:0 pipeline.py app.py experiment.py ./
+COPY --chown=airflow:0 dags ./dags
