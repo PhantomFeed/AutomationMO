@@ -1,0 +1,90 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titanic · Итоги эксперимента</title>
+<style>
+body{margin:3rem auto;padding:0 5%;max-width:950px;font:16px/1.5 system-ui;color:#172e47}
+h1,h2{line-height:1.2}h2{margin:1.7em 0 .6em} small{color:#166962;font-weight:bold}
+aside{padding:1em 1.4em;background:#e4f6f1;border-left:5px solid #148378}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:.42em .55em;text-align:right;border-bottom:1px solid #d5e0e6}
+th:first-child,td:first-child{text-align:left}thead{background:#edf3f7}div{overflow:auto}
+@media print{body{font-size:11px;margin:0;padding:0}table,aside{break-inside:avoid}}
+</style>
+<small>TITANIC · ДЗ 5 · demo</small>
+<h1>Переобучение и A/B-тест</h1>
+<aside><strong>Сохранить A в Production</strong><br>Изменение accuracy составило -0.33 п. п.
+(p = 0.9617). Изменение recall составило -16.31 п. п.
+<br>После завершения эксперимента все новые запросы получает Production v1.</aside>
+<h2>1. Почему запустилось обучение</h2>
+<p>PSI по классу билета равен <b>0.6223</b> при пороге 0.20.
+В обучающей выборке v1 было 356 наблюдений,
+в новом батче 165.</p>
+<h2>2. Выбор кандидата в PyCaret</h2>
+<p>Средние метрики на трёх разбиениях, сортировка по F1.</p>
+<div><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Model</th>
+      <th>Accuracy</th>
+      <th>AUC</th>
+      <th>Recall</th>
+      <th>Prec.</th>
+      <th>F1</th>
+      <th>Kappa</th>
+      <th>MCC</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Random Forest Classifier</td>
+      <td>0.7273</td>
+      <td>0.6120</td>
+      <td>0.3175</td>
+      <td>0.4593</td>
+      <td>0.3604</td>
+      <td>0.2059</td>
+      <td>0.2138</td>
+    </tr>
+    <tr>
+      <td>Gradient Boosting Classifier</td>
+      <td>0.6848</td>
+      <td>0.5908</td>
+      <td>0.3429</td>
+      <td>0.4078</td>
+      <td>0.3603</td>
+      <td>0.1594</td>
+      <td>0.1643</td>
+    </tr>
+    <tr>
+      <td>Logistic Regression</td>
+      <td>0.7333</td>
+      <td>0.6039</td>
+      <td>0.2286</td>
+      <td>0.5370</td>
+      <td>0.3060</td>
+      <td>0.1751</td>
+      <td>0.2053</td>
+    </tr>
+    <tr>
+      <td>Extra Trees Classifier</td>
+      <td>0.6848</td>
+      <td>0.5978</td>
+      <td>0.2952</td>
+      <td>0.3370</td>
+      <td>0.3045</td>
+      <td>0.1162</td>
+      <td>0.1143</td>
+    </tr>
+  </tbody>
+</table></div>
+<p>На отдельной офлайн-выборке F1 модели A составил 0.623,
+модели B — 0.559. Кандидат прошёл проверку и получил стадию Staging.</p>
+<h2>3. Результаты Flask на отложенных данных</h2>
+<p>Исторические запросы, заданная доля B равна 50%.</p>
+<table><thead><tr><th>Метрика</th><th>A · v1 · n=95</th><th>B · v2 · n=80</th><th>B − A</th></tr></thead>
+<tbody><tr><th>Accuracy</th><td>0.716</td><td>0.713</td><td>-0.003</td></tr><tr><th>Precision</th><td>0.614</td><td>0.630</td><td>+0.016</td></tr><tr><th>Recall</th><td>0.730</td><td>0.567</td><td>-0.163</td></tr><tr><th>F1</th><td>0.667</td><td>0.596</td><td>-0.070</td></tr><tr><th>ROC-AUC</th><td>0.772</td><td>0.704</td><td>-0.068</td></tr></tbody></table>
+<p>Матрицы ошибок в порядке [[TN, FP], [FN, TP]]<br>
+A &nbsp; [[41, 17], [10, 27]] &nbsp; · &nbsp; B &nbsp; [[40, 10], [13, 17]]</p>
+<p>Критерий Pearson chi-square сравнивает доли верных ответов. Для продвижения нужны
+рост accuracy при p &lt; 0.05, recall не ниже A, оба класса и минимум
+25 наблюдений на группу. Повторный запуск тех же строк не даёт независимых наблюдений.</p></html>

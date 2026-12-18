@@ -147,6 +147,7 @@ def bootstrap():
     offline = pd.read_csv(DATA / "offline.csv")
     mlflow.set_experiment("titanic-baseline")
     with mlflow.start_run(run_name="baseline-logistic-regression") as run:
+        mlflow.log_artifact(str(DATA / "reference.csv"), artifact_path="evaluation")
         mlflow.log_params(model[-1].get_params())
         mlflow.log_metric("offline_f1", f1_score(offline[TARGET], model.predict(offline[FEATURES])))
         uri = save_run_model(model, offline[FEATURES])
@@ -163,8 +164,20 @@ def psi(reference, current):
     return float(((actual - expected) * np.log(actual / expected)).sum())
 
 
+def production_reference(client, production):
+    # The model version determines the reference, including after a rollback.
+    if production.tags.get("role") == "baseline":
+        paths = {a.path for a in client.list_artifacts(production.run_id, "evaluation")}
+        if "evaluation/reference.csv" not in paths:
+            return DATA / "reference.csv"  # Original local baseline predates snapshot logging.
+        return Path(client.download_artifacts(production.run_id, "evaluation/reference.csv"))
+    path = Path(client.download_artifacts(production.run_id, "evaluation/training.csv"))
+    if hashlib.sha256(path.read_bytes()).hexdigest() != production.tags.get("data_sha256"):
+        raise ValueError("Production training snapshot does not match the registered model")
+    return path
+
+
 def drift_check(batch, run_dir):
-    reference = DATA / "reference.csv"
     override = os.environ.get("CURRENT_DATA") if batch == "drifted" else None
     source = Path(override) if override else DATA / f"{batch}.csv"
     raw = source.read_bytes()
@@ -180,12 +193,14 @@ def drift_check(batch, run_dir):
         raise ValueError("Current data must include all model features and the target")
     if not current["pclass"].isin([1, 2, 3]).all() or not current[TARGET].isin([0, 1]).all():
         raise ValueError("pclass must be 1, 2 or 3 and survived must be 0 or 1")
-    expected = pd.read_csv(reference)["pclass"]
-    score = psi(expected, current["pclass"])
     client = connect()
+    production = latest(client, "Production")
+    expected = pd.read_csv(production_reference(client, production))["pclass"]
+    score = psi(expected, current["pclass"])
     replicas = client.search_model_versions(f"name = '{REGISTRY}'")
     registered = any(item.tags.get("data_sha256") == digest for item in replicas)
     result = {
+        "reference_version": str(production.version),
         "batch": batch, "column": "pclass", "psi": score, "threshold": DRIFT_THRESHOLD,
         "already_registered": registered, "retrain": score > DRIFT_THRESHOLD and not registered,
         "data_sha256": digest,
@@ -208,6 +223,8 @@ def train_candidate(run_dir):
 
     client = connect()
     production = latest(client, "Production")
+    if read_json(run_dir / "drift.json").get("reference_version") != str(production.version):
+        raise RuntimeError("Production changed after the drift check. Start a new run.")
     current = pd.read_csv(run_dir / "training.csv")[FEATURES + [TARGET]]
     offline = pd.read_csv(DATA / "offline.csv")
     experiment = ClassificationExperiment()

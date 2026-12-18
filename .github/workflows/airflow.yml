@@ -1,0 +1,33 @@
+name: Airflow and A/B integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start MLflow and Flask
+        run: |
+          docker compose config --quiet
+          docker compose build airflow
+          docker compose up -d --no-build --wait mlflow app
+          curl --retry 20 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:5001/health
+      - name: Test stable, shifted and repeated batches inside Airflow
+        run: |
+          docker compose run --rm --no-deps airflow bash -ec 'airflow db migrate && python /workspace/check_airflow.py'
+      - name: Replay held-out data and verify the final traffic split
+        run: |
+          docker compose exec -T app /home/airflow/mlenv/bin/python experiment.py --trial ci --promote
+          curl -fsS http://127.0.0.1:5001/traffic | jq -e '.percent_a == 100 and .percent_b == 0'
+          docker compose cp app:/workspace/runtime/reports ./ci-reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ab-reports
+          path: ci-reports/
+      - if: failure()
+        run: docker compose logs --tail=80 app mlflow

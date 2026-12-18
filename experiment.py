@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+from pathlib import Path
 from urllib.request import Request, urlopen
 
 import pandas as pd
@@ -10,7 +11,9 @@ from sklearn.metrics import (
 )
 
 from app import database
-from pipeline import DATA, FEATURES, REGISTRY, RUNTIME, TARGET, connect, latest, write_json
+from pipeline import (DATA, FEATURES, REGISTRY, RUNTIME, TARGET, connect, latest,
+                      production_reference, read_json, write_json)
+from reporting import render
 
 
 MIN_PER_ARM = int(os.environ.get("MIN_AB_PER_ARM", "25"))
@@ -93,15 +96,41 @@ def analyze(experiment, trial):
     }
 
 
-def promote_candidate(result):
+def finalize(result):
     client = connect()
     production, staging = latest(client, "Production"), latest(client, "Staging")
-    if not result["promote"]:
-        return "Kept current Production because the A/B criteria were not met"
     if production is None or staging is None or result["experiment"] != f"{production.version}:{staging.version}":
         raise RuntimeError("Registered stages changed since the A/B test")
-    client.transition_model_version_stage(REGISTRY, staging.version, "Production", archive_existing_versions=True)
-    return f"Promoted version {staging.version} to Production"
+    if result["promote"]:
+        production_reference(client, staging)
+    with database() as db:
+        db.execute("UPDATE traffic SET percent_b = 0 WHERE id = 1")
+    if result["promote"]:
+        client.transition_model_version_stage(REGISTRY, staging.version, "Production", archive_existing_versions=True)
+    return {"production": str(latest(client, "Production").version), "traffic_b": 0}
+
+
+def report(result, apply):
+    client = connect()
+    _, version = result["experiment"].split(":")
+    candidate = client.get_model_version(REGISTRY, version)
+    run = client.get_run(candidate.run_id)
+    def artifact(name):
+        return Path(client.download_artifacts(candidate.run_id, "evaluation/" + name))
+
+    drift = read_json(artifact("drift.json"))
+    leaderboard = pd.read_csv(artifact("leaderboard.csv"), index_col=0)
+    decision = finalize(result) if apply else None
+    directory = RUNTIME / "reports"
+    path = directory / f"ab-{result['trial']}.json"
+    write_json(path, result)
+    summary = directory / f"summary-{result['trial']}.html"
+    summary.write_text(render(result, drift, leaderboard, run.data.metrics, decision), encoding="utf-8")
+    if apply:
+        for file in (path, summary):
+            client.log_artifact(candidate.run_id, str(file), "ab/" + result["trial"])
+    print(summary)
+    return decision
 
 
 def main():
@@ -115,10 +144,8 @@ def main():
         parser.error("--trial must contain only ASCII letters, digits, hyphens and underscores")
     experiment = args.experiment or replay(args.url, args.trial)
     result = analyze(experiment, args.trial)
-    write_json(RUNTIME / "reports" / f"ab-{args.trial}.json", result)
     print(json.dumps(result, indent=2))
-    if args.promote:
-        print(promote_candidate(result))
+    print(report(result, args.promote) or "Analysis only")
 
 
 if __name__ == "__main__":
