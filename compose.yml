@@ -59,6 +59,12 @@ services:
       - exec /home/airflow/mlenv/bin/flask --app app:create_app run --host 0.0.0.0 --port 5001
     ports:
       - "127.0.0.1:5001:5001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5001/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
     depends_on:
       mlflow:
         condition: service_healthy

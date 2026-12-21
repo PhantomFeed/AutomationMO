@@ -16,7 +16,7 @@ jobs:
           docker compose config --quiet
           docker compose build airflow
           docker compose up -d --no-build --wait mlflow app
-          curl --retry 20 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:5001/health
+          curl --retry 5 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:5001/health | jq -e '.status == "ok"'
       - name: Test stable, shifted and repeated batches inside Airflow
         run: |
           docker compose run --rm --no-deps airflow bash -ec 'airflow db migrate && python /workspace/check_airflow.py'
